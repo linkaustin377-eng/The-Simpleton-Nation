@@ -69,7 +69,6 @@
       font-weight: 600;
       font-size: 0.9rem;
       cursor: pointer;
-      transition: background 0.15s ease, transform 0.1s ease;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
@@ -121,7 +120,6 @@
 
     .hidden { display: none !important; }
 
-    /* Video Player */
     .video-wrap {
       position: relative;
       width: 100%;
@@ -167,7 +165,6 @@
       border-radius: 6px;
     }
 
-    /* Channel Grid */
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -180,12 +177,6 @@
       border-radius: 12px;
       overflow: hidden;
       cursor: pointer;
-      transition: transform 0.15s ease, border-color 0.15s ease;
-    }
-
-    .card:hover {
-      transform: translateY(-2px);
-      border-color: var(--primary);
     }
 
     .card-thumb {
@@ -202,7 +193,6 @@
     .card-title { font-weight: 700; font-size: 0.98rem; margin-bottom: 4px; }
     .card-meta { font-size: 0.82rem; color: var(--muted); }
 
-    /* Form Controls */
     .field { margin-bottom: 12px; }
     label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
     input[type="text"], select {
@@ -229,6 +219,16 @@
       margin-top: 8px;
     }
 
+    .banner-err {
+      background: #3b1116;
+      border: 1px solid #991b1b;
+      color: #fecaca;
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 0.85rem;
+    }
+
     .empty-state {
       text-align: center;
       padding: 40px 16px;
@@ -253,13 +253,13 @@
   </header>
 
   <div class="container">
-    <!-- Navigation Tabs -->
+    <div class="banner-err hidden" id="diagBanner"></div>
+
     <div class="tabs">
       <button class="tab active" data-tab="live" type="button">Live Channels</button>
       <button class="tab" data-tab="past" type="button">Past Streams</button>
     </div>
 
-    <!-- Active Broadcaster Panel -->
     <div class="panel hidden" id="broadcastPanel">
       <div class="row" style="margin-bottom:10px;">
         <strong>Start a Broadcast</strong>
@@ -269,7 +269,7 @@
       <div id="broadcastSetup">
         <div class="field">
           <label for="streamTitle">Stream Title</label>
-          <input type="text" id="streamTitle" placeholder="e.g. Simpleton Hangout / Nerf Match Preview" maxlength="60" />
+          <input type="text" id="streamTitle" placeholder="e.g. Simpleton Hangout" maxlength="60" />
         </div>
         <div class="field">
           <label for="streamerName">Your Citizen Name</label>
@@ -303,7 +303,6 @@
       </div>
     </div>
 
-    <!-- Viewer Watch Panel -->
     <div class="panel hidden" id="watchPanel">
       <div class="row" style="margin-bottom:10px;">
         <div>
@@ -319,10 +318,8 @@
           <span class="badge-info" id="watchStatus">Connecting...</span>
         </div>
       </div>
-      <div class="status-text">If video looks paused on iPad Safari, tap play inside the video player.</div>
     </div>
 
-    <!-- Live Channels Grid -->
     <section id="liveSection">
       <div class="grid" id="channelsGrid"></div>
       <div class="empty-state hidden" id="emptyLiveState">
@@ -330,42 +327,23 @@
       </div>
     </section>
 
-    <!-- Past Streams Section -->
     <section id="pastSection" class="hidden">
       <div class="grid" id="pastGrid"></div>
       <div class="empty-state hidden" id="emptyPastState">
-        No past streams saved yet. Add replay URLs to the <code>past_streams</code> Firestore collection to show them here.
+        No past streams saved yet.
       </div>
     </section>
   </div>
 
-  <!-- Firebase v10 Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script>
-    const firebaseConfig = {
-      apiKey: "AIzaSyCVhreao67WJsVkoUFIc8ZW6G-Aqg6Ehck",
-      authDomain: "simpleton-nation.firebaseapp.com",
-      projectId: "simpleton-nation",
-      storageBucket: "simpleton-nation.firebasestorage.app",
-      messagingSenderId: "438712471560",
-      appId: "1:438712471560:web:d6687932abfd52921941bd",
-      measurementId: "G-H2YRY0BVWT"
-    };
-
-    if (!firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
+    const diagBanner = document.getElementById("diagBanner");
+    function showError(msg) {
+      diagBanner.textContent = msg;
+      diagBanner.classList.remove("hidden");
     }
-    const db = firebase.firestore();
 
-    const rtcConfig = {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    };
-
-    // UI Elements
     const tabs = document.querySelectorAll(".tab");
     const liveSection = document.getElementById("liveSection");
     const pastSection = document.getElementById("pastSection");
@@ -393,7 +371,67 @@
     const remoteVideo = document.getElementById("remoteVideo");
     const leaveWatchBtn = document.getElementById("leaveWatchBtn");
 
-    // State
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // Wire UI buttons FIRST so tabs and Go Live always respond
+    tabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        tabs.forEach(t => t.classList.remove("active"));
+        tab.classList.add("active");
+        const target = tab.dataset.tab;
+        liveSection.classList.toggle("hidden", target !== "live");
+        pastSection.classList.toggle("hidden", target !== "past");
+      });
+    });
+
+    openGoLiveBtn.addEventListener("click", () => {
+      leaveWatching();
+      broadcastPanel.classList.remove("hidden");
+    });
+
+    closeGoLiveBtn.addEventListener("click", () => {
+      if (activeChannelId || isStartingStream) {
+        alert("Tap 'End Stream' before closing the broadcast panel.");
+        return;
+      }
+      broadcastPanel.classList.add("hidden");
+    });
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVhreao67WJsVkoUFIc8ZW6G-Aqg6Ehck",
+      authDomain: "simpleton-nation.firebaseapp.com",
+      projectId: "simpleton-nation",
+      storageBucket: "simpleton-nation.firebasestorage.app",
+      messagingSenderId: "438712471560",
+      appId: "1:438712471560:web:d6687932abfd52921941bd",
+      measurementId: "G-H2YRY0BVWT"
+    };
+
+    let db = null;
+    try {
+      if (typeof firebase !== "undefined") {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+      } else {
+        showError("Firebase SDK failed to load. Tabs and camera preview still work.");
+      }
+    } catch (e) {
+      showError("Firebase init error: " + e.message);
+    }
+
+    const rtcConfig = {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    };
+
     let localStream = null;
     let activeChannelId = null;
     let isStartingStream = false;
@@ -409,7 +447,6 @@
     let watchDocUnsub = null;
     let watchOfferCandidatesUnsub = null;
     let viewerOfferApplied = false;
-
     const pendingRemoteCandidates = new Map();
 
     async function addCandidateSafe(pc, candidateData) {
@@ -437,117 +474,79 @@
       }
     }
 
-    // Tabs switching
-    tabs.forEach(tab => {
-      tab.addEventListener("click", () => {
-        tabs.forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
-        const target = tab.dataset.tab;
-        liveSection.classList.toggle("hidden", target !== "live");
-        pastSection.classList.toggle("hidden", target !== "past");
-      });
-    });
-
-    // Listen to live_channels in real time
-    db.collection("live_channels")
-      .orderBy("startedAt", "desc")
-      .onSnapshot(snapshot => {
-        channelsGrid.innerHTML = "";
-        if (snapshot.empty) {
-          emptyLiveState.classList.remove("hidden");
-          return;
-        }
-        emptyLiveState.classList.add("hidden");
-
-        snapshot.forEach(doc => {
-          const data = doc.data() || {};
-          const card = document.createElement("div");
-          card.className = "card";
-          card.innerHTML = `
-            <div class="card-thumb">
-              <div class="video-overlay">
-                <span class="badge-live">LIVE</span>
+    if (db) {
+      db.collection("live_channels")
+        .orderBy("startedAt", "desc")
+        .onSnapshot(snapshot => {
+          channelsGrid.innerHTML = "";
+          if (snapshot.empty) {
+            emptyLiveState.classList.remove("hidden");
+            return;
+          }
+          emptyLiveState.classList.add("hidden");
+          snapshot.forEach(doc => {
+            const data = doc.data() || {};
+            const card = document.createElement("div");
+            card.className = "card";
+            card.innerHTML = `
+              <div class="card-thumb"><div class="video-overlay"><span class="badge-live">LIVE</span></div>📺</div>
+              <div class="card-body">
+                <div class="card-title">${escapeHtml(data.title || "Untitled Stream")}</div>
+                <div class="card-meta">${escapeHtml(data.streamer || "Citizen")}</div>
               </div>
-              📺
-            </div>
-            <div class="card-body">
-              <div class="card-title">${escapeHtml(data.title || "Untitled Stream")}</div>
-              <div class="card-meta">${escapeHtml(data.streamer || "Citizen")}</div>
-            </div>
-          `;
-          card.addEventListener("click", () => joinChannel(doc.id, data));
-          channelsGrid.appendChild(card);
-        });
-      }, () => {
-        emptyLiveState.classList.remove("hidden");
-      });
-
-    // Listen to past_streams safely
-    db.collection("past_streams")
-      .orderBy("date", "desc")
-      .onSnapshot(snapshot => {
-        pastGrid.innerHTML = "";
-        if (snapshot.empty) {
-          emptyPastState.classList.remove("hidden");
-          return;
-        }
-        emptyPastState.classList.add("hidden");
-
-        snapshot.forEach(doc => {
-          const data = doc.data() || {};
-          const card = document.createElement("div");
-          card.className = "card";
-          card.innerHTML = `
-            <div class="card-thumb">🎬</div>
-            <div class="card-body">
-              <div class="card-title">${escapeHtml(data.title || "Past Stream")}</div>
-              <div class="card-meta">${escapeHtml(data.streamer || "Citizen")}</div>
-            </div>
-          `;
-          card.addEventListener("click", () => {
-            const safeUrl = /^https?:\/\//i.test(data.url || "") ? data.url : null;
-            if (safeUrl) {
-              window.open(safeUrl, "_blank", "noopener,noreferrer");
-            }
+            `;
+            card.addEventListener("click", () => joinChannel(doc.id, data));
+            channelsGrid.appendChild(card);
           });
-          pastGrid.appendChild(card);
+        }, err => {
+          emptyLiveState.classList.remove("hidden");
+          showError("Firestore live_channels error: " + err.message);
         });
-      }, () => {
-        emptyPastState.classList.remove("hidden");
-      });
 
-    // Open / Close Go Live Panel
-    openGoLiveBtn.addEventListener("click", () => {
-      leaveWatching();
-      broadcastPanel.classList.remove("hidden");
-    });
+      db.collection("past_streams")
+        .orderBy("date", "desc")
+        .onSnapshot(snapshot => {
+          pastGrid.innerHTML = "";
+          if (snapshot.empty) {
+            emptyPastState.classList.remove("hidden");
+            return;
+          }
+          emptyPastState.classList.add("hidden");
+          snapshot.forEach(doc => {
+            const data = doc.data() || {};
+            const card = document.createElement("div");
+            card.className = "card";
+            card.innerHTML = `
+              <div class="card-thumb">🎬</div>
+              <div class="card-body">
+                <div class="card-title">${escapeHtml(data.title || "Past Stream")}</div>
+                <div class="card-meta">${escapeHtml(data.streamer || "Citizen")}</div>
+              </div>
+            `;
+            card.addEventListener("click", () => {
+              if (/^https?:\/\//i.test(data.url || "")) {
+                window.open(data.url, "_blank", "noopener,noreferrer");
+              }
+            });
+            pastGrid.appendChild(card);
+          });
+        }, () => {
+          emptyPastState.classList.remove("hidden");
+        });
+    } else {
+      emptyLiveState.classList.remove("hidden");
+      emptyPastState.classList.remove("hidden");
+    }
 
-    closeGoLiveBtn.addEventListener("click", () => {
-      if (activeChannelId || isStartingStream) {
-        alert("Tap 'End Stream' before closing the broadcast panel.");
-        return;
-      }
-      broadcastPanel.classList.add("hidden");
-    });
-
-    // Start Broadcast with iPad-safe fallback constraints
     async function getCameraStream(facingMode) {
       try {
         return await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode,
-            width: { ideal: 640, max: 854 },
-            height: { ideal: 360, max: 480 },
-            frameRate: { ideal: 24, max: 30 }
-          },
+          video: { facingMode, width: { ideal: 640, max: 854 }, height: { ideal: 360, max: 480 }, frameRate: { ideal: 24, max: 30 } },
           audio: true
         });
       } catch (_) {
         try {
-          return await navigator.mediaDevices.getUserMedia({
-            video: { facingMode },
-            audio: true
-          });
+          return await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: true });
         } catch (__) {
           return await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         }
@@ -568,12 +567,23 @@
       } catch (err) {
         isStartingStream = false;
         startStreamBtn.disabled = false;
-        alert("Could not access camera/microphone: " + (err && err.message ? err.message : err));
+        showError("Camera/mic blocked: " + (err && err.message ? err.message : err));
         return;
       }
 
       localVideo.srcObject = localStream;
       localVideo.play().catch(() => {});
+
+      if (!db) {
+        isStartingStream = false;
+        startStreamBtn.disabled = false;
+        activeChannelId = "local-preview";
+        broadcastSetup.classList.add("hidden");
+        broadcastActive.classList.remove("hidden");
+        activeBroadcastTitle.textContent = title;
+        broadcastStatus.textContent = "Local camera preview only (Firestore unavailable).";
+        return;
+      }
 
       const channelRef = db.collection("live_channels").doc();
       activeChannelId = channelRef.id;
@@ -586,7 +596,7 @@
         });
       } catch (err) {
         await stopBroadcastInternal();
-        alert("Could not publish channel to Firestore: " + (err && err.message ? err.message : err));
+        showError("Firestore write failed (check Rules for live_channels): " + err.message);
         return;
       }
 
@@ -601,11 +611,8 @@
         if (!activeChannelId) return;
         snap.docChanges().forEach(change => {
           const viewerId = change.doc.id;
-          if (change.type === "added") {
-            handleNewViewer(channelRef, viewerId);
-          } else if (change.type === "removed") {
-            cleanupViewer(viewerId);
-          }
+          if (change.type === "added") handleNewViewer(channelRef, viewerId);
+          else if (change.type === "removed") cleanupViewer(viewerId);
         });
       });
     });
@@ -619,10 +626,7 @@
       viewerConnections[viewerId] = pc;
       viewerUnsubs[viewerId] = [];
 
-      pc.onconnectionstatechange = () => {
-        updateViewerCount();
-      };
-
+      pc.onconnectionstatechange = () => updateViewerCount();
       localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
       pc.onicecandidate = event => {
@@ -635,9 +639,7 @@
         const offer = await pc.createOffer();
         if (!activeChannelId || pc.signalingState === "closed") return;
         await pc.setLocalDescription(offer);
-        await viewerRef.set({
-          offer: { type: offer.type, sdp: offer.sdp }
-        }, { merge: true });
+        await viewerRef.set({ offer: { type: offer.type, sdp: offer.sdp } }, { merge: true });
       } catch (_) {
         cleanupViewer(viewerId);
         return;
@@ -645,12 +647,7 @@
 
       const docUnsub = viewerRef.onSnapshot(async doc => {
         const data = doc.data();
-        if (
-          data &&
-          data.answer &&
-          !viewerAnswerApplied.has(viewerId) &&
-          pc.signalingState === "have-local-offer"
-        ) {
+        if (data && data.answer && !viewerAnswerApplied.has(viewerId) && pc.signalingState === "have-local-offer") {
           viewerAnswerApplied.add(viewerId);
           try {
             await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
@@ -663,54 +660,38 @@
 
       const candUnsub = viewerRef.collection("answerCandidates").onSnapshot(snap => {
         snap.docChanges().forEach(change => {
-          if (change.type === "added") {
-            addCandidateSafe(pc, change.doc.data());
-          }
+          if (change.type === "added") addCandidateSafe(pc, change.doc.data());
         });
       });
 
-      if (viewerUnsubs[viewerId]) {
-        viewerUnsubs[viewerId].push(docUnsub, candUnsub);
-      }
+      if (viewerUnsubs[viewerId]) viewerUnsubs[viewerId].push(docUnsub, candUnsub);
     }
 
     function cleanupViewer(viewerId) {
       handledViewers.delete(viewerId);
       viewerAnswerApplied.delete(viewerId);
-
       if (viewerUnsubs[viewerId]) {
-        viewerUnsubs[viewerId].forEach(unsub => {
-          try { unsub(); } catch (_) {}
-        });
+        viewerUnsubs[viewerId].forEach(unsub => { try { unsub(); } catch (_) {} });
         delete viewerUnsubs[viewerId];
       }
-
       const pc = viewerConnections[viewerId];
       if (pc) {
         pendingRemoteCandidates.delete(pc);
         try { pc.close(); } catch (_) {}
         delete viewerConnections[viewerId];
       }
-
       updateViewerCount();
     }
 
     function updateViewerCount() {
-      const connected = Object.values(viewerConnections).filter(
-        pc => pc.connectionState === "connected"
-      ).length;
+      const connected = Object.values(viewerConnections).filter(pc => pc.connectionState === "connected").length;
       broadcastViewerCount.textContent = `${connected} watching`;
     }
 
     async function stopBroadcastInternal() {
       isStartingStream = false;
       startStreamBtn.disabled = false;
-
-      if (viewersUnsub) {
-        try { viewersUnsub(); } catch (_) {}
-        viewersUnsub = null;
-      }
-
+      if (viewersUnsub) { try { viewersUnsub(); } catch (_) {} viewersUnsub = null; }
       const channelIdToDelete = activeChannelId;
       activeChannelId = null;
 
@@ -724,7 +705,7 @@
       }
       localVideo.srcObject = null;
 
-      if (channelIdToDelete) {
+      if (db && channelIdToDelete && channelIdToDelete !== "local-preview") {
         await db.collection("live_channels").doc(channelIdToDelete).delete().catch(() => {});
       }
 
@@ -735,9 +716,8 @@
 
     stopStreamBtn.addEventListener("click", stopBroadcastInternal);
 
-    // Viewer: Join Channel
     async function joinChannel(channelId, data) {
-      if (activeChannelId === channelId) return;
+      if (!db || activeChannelId === channelId) return;
       leaveWatching();
 
       const myGen = ++joinGeneration;
@@ -755,12 +735,9 @@
       try {
         await viewerRef.set({ joinedAt: firebase.firestore.FieldValue.serverTimestamp() });
       } catch (err) {
-        if (myGen === joinGeneration) {
-          watchStatus.textContent = "Permission / network error";
-        }
+        if (myGen === joinGeneration) showError("Viewer join failed: " + err.message);
         return;
       }
-
       if (myGen !== joinGeneration) return;
 
       const pc = new RTCPeerConnection(rtcConfig);
@@ -778,9 +755,7 @@
       pc.onconnectionstatechange = () => {
         if (myGen !== joinGeneration || viewerPc !== pc) return;
         if (pc.connectionState === "connected") watchStatus.textContent = "Connected";
-        if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
-          watchStatus.textContent = "Reconnecting / Offline";
-        }
+        if (pc.connectionState === "disconnected" || pc.connectionState === "failed") watchStatus.textContent = "Reconnecting / Offline";
       };
 
       pc.onicecandidate = event => {
@@ -792,12 +767,7 @@
       watchDocUnsub = viewerRef.onSnapshot(async doc => {
         if (myGen !== joinGeneration || viewerPc !== pc) return;
         const vData = doc.data();
-        if (
-          vData &&
-          vData.offer &&
-          !viewerOfferApplied &&
-          pc.signalingState === "stable"
-        ) {
+        if (vData && vData.offer && !viewerOfferApplied && pc.signalingState === "stable") {
           viewerOfferApplied = true;
           try {
             await pc.setRemoteDescription(new RTCSessionDescription(vData.offer));
@@ -805,9 +775,7 @@
             const answer = await pc.createAnswer();
             if (myGen !== joinGeneration || viewerPc !== pc) return;
             await pc.setLocalDescription(answer);
-            await viewerRef.set({
-              answer: { type: answer.type, sdp: answer.sdp }
-            }, { merge: true });
+            await viewerRef.set({ answer: { type: answer.type, sdp: answer.sdp } }, { merge: true });
           } catch (_) {
             viewerOfferApplied = false;
           }
@@ -817,9 +785,7 @@
       watchOfferCandidatesUnsub = viewerRef.collection("offerCandidates").onSnapshot(snap => {
         if (myGen !== joinGeneration || viewerPc !== pc) return;
         snap.docChanges().forEach(change => {
-          if (change.type === "added") {
-            addCandidateSafe(pc, change.doc.data());
-          }
+          if (change.type === "added") addCandidateSafe(pc, change.doc.data());
         });
       });
     }
@@ -829,48 +795,29 @@
     function leaveWatching() {
       joinGeneration++;
       viewerOfferApplied = false;
-
-      if (watchDocUnsub) {
-        try { watchDocUnsub(); } catch (_) {}
-        watchDocUnsub = null;
-      }
-      if (watchOfferCandidatesUnsub) {
-        try { watchOfferCandidatesUnsub(); } catch (_) {}
-        watchOfferCandidatesUnsub = null;
-      }
+      if (watchDocUnsub) { try { watchDocUnsub(); } catch (_) {} watchDocUnsub = null; }
+      if (watchOfferCandidatesUnsub) { try { watchOfferCandidatesUnsub(); } catch (_) {} watchOfferCandidatesUnsub = null; }
       if (viewerPc) {
         pendingRemoteCandidates.delete(viewerPc);
         try { viewerPc.close(); } catch (_) {}
         viewerPc = null;
       }
       remoteVideo.srcObject = null;
-
       const viewerId = watchPanel.dataset.viewerId;
-      if (watchingChannelId && viewerId) {
-        db.collection("live_channels").doc(watchingChannelId)
-          .collection("viewers").doc(viewerId).delete().catch(() => {});
+      if (db && watchingChannelId && viewerId) {
+        db.collection("live_channels").doc(watchingChannelId).collection("viewers").doc(viewerId).delete().catch(() => {});
       }
       watchingChannelId = null;
       watchPanel.dataset.viewerId = "";
       watchPanel.classList.add("hidden");
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&")
-        .replace(/</g, "<")
-        .replace(/>/g, ">")
-        .replace(/"/g, """);
-    }
-
-    // Best-effort cleanup on iPad Safari tab close/background
     window.addEventListener("pagehide", () => {
-      if (activeChannelId) {
+      if (db && activeChannelId && activeChannelId !== "local-preview") {
         db.collection("live_channels").doc(activeChannelId).delete().catch(() => {});
       }
-      if (watchingChannelId && watchPanel.dataset.viewerId) {
-        db.collection("live_channels").doc(watchingChannelId)
-          .collection("viewers").doc(watchPanel.dataset.viewerId).delete().catch(() => {});
+      if (db && watchingChannelId && watchPanel.dataset.viewerId) {
+        db.collection("live_channels").doc(watchingChannelId).collection("viewers").doc(watchPanel.dataset.viewerId).delete().catch(() => {});
       }
     });
   </script>
