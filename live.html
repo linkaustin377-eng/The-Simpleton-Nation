@@ -13,7 +13,6 @@
       --text: #eef3ff;
       --muted: #9fb0cc;
       --accent: #4f8cff;
-      --accent-2: #22c55e;
       --warn: #f59e0b;
       --danger: #ef4444;
     }
@@ -248,7 +247,6 @@
       getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    // Replace with your Simpleton Nation Firebase config if not injected globally
     const firebaseConfig = {
   apiKey: "AIzaSyCVhreao67WJsVkoUFIc8ZW6G-Aqg6Ehck",
   authDomain: "simpleton-nation.firebaseapp.com",
@@ -284,6 +282,7 @@
     let activeChannelId = null;
     let activeStopFn = null;
     let activePc = null;
+    let isStopping = false;
 
     function showBanner(msg, type = "warn") {
       bannerEl.textContent = msg;
@@ -293,21 +292,47 @@
       bannerEl.className = "banner";
     }
 
-    try {
-      const app = initializeApp(firebaseConfig);
-      auth = getAuth(app);
-      db = getFirestore(app);
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
 
-      onAuthStateChanged(auth, (user) => {
-        currentUser = user;
-        authStatusEl.textContent = user ? `Auth: ${user.uid.slice(0, 8)}...` : "Auth: signed out";
-      });
+    function drawRoundedRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
 
-      await signInAnonymously(auth);
-      subscribeChannels();
-    } catch (err) {
-      authStatusEl.textContent = "Auth: offline/demo mode";
-      showBanner(`Firestore init skipped (${err.message}). Demo/local preview still works.`, "warn");
+    function hasRealFirebaseConfig(cfg) {
+      return Boolean(cfg && cfg.apiKey && !String(cfg.apiKey).startsWith("YOUR_"));
+    }
+
+    if (hasRealFirebaseConfig(firebaseConfig)) {
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user;
+          authStatusEl.textContent = user ? `Auth: ${user.uid.slice(0, 8)}...` : "Auth: signed out";
+        });
+
+        await signInAnonymously(auth);
+        subscribeChannels();
+      } catch (err) {
+        authStatusEl.textContent = "Auth: offline/demo mode";
+        showBanner(`Firestore init skipped (${err.message}). Local preview still works.`, "warn");
+      }
+    } else {
+      authStatusEl.textContent = "Auth: config not set";
+      showBanner("Placeholder Firebase keys detected. Local preview and Demo Canvas work; channel sync is off until you add real keys.", "warn");
     }
 
     function channelsCollection() {
@@ -333,7 +358,7 @@
                   <strong>${escapeHtml(ch.title || "Untitled Stream")}</strong>
                   <div class="small">${escapeHtml(ch.category || "Gameplay")} · ${escapeHtml(ch.mode || "live")}</div>
                 </div>
-                <span class="small">${ch.status || "live"}</span>
+                <span class="small">${escapeHtml(ch.status || "live")}</span>
               </div>`
             )
             .join("");
@@ -342,12 +367,6 @@
           showBanner(`Firestore read error: ${err.message}`, "err");
         }
       );
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, (m) => ({
-        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
-      }[m]));
     }
 
     async function buildBroadcastStream({ mode, quality, corner, mixMic }) {
@@ -362,6 +381,10 @@
         if (audioCtx) audioCtx.close().catch(() => {});
       };
 
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        throw new Error("Camera/microphone APIs are unavailable on this browser or non-HTTPS URL.");
+      }
+
       if (mode === "camera") {
         const camStream = await navigator.mediaDevices.getUserMedia({
           video: { width: { ideal: w }, height: { ideal: h }, facingMode: "environment" },
@@ -369,6 +392,10 @@
         });
         camStream.getTracks().forEach((t) => tracksToCleanup.push(t));
         return { stream: camStream, stop };
+      }
+
+      if (!navigator.mediaDevices.getDisplayMedia) {
+        throw new Error("Screen Share is not supported in this browser. Switch Video Source to Camera Only.");
       }
 
       const screenStream = await navigator.mediaDevices.getDisplayMedia({
@@ -399,7 +426,7 @@
       if (camStream && camStream.getVideoTracks().length) {
         camVid.srcObject = camStream;
         camVid.muted = true;
-        await camVid.play();
+        await camVid.play().catch(() => {});
       }
 
       const canvas = document.createElement("canvas");
@@ -410,7 +437,9 @@
       const draw = () => {
         ctx.fillStyle = "#05070b";
         ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(screenVid, 0, 0, w, h);
+        if (screenVid.readyState >= 2) {
+          ctx.drawImage(screenVid, 0, 0, w, h);
+        }
 
         if (camVid.readyState >= 2 && mode === "screen_cam") {
           const pipW = Math.round(w * 0.22);
@@ -421,31 +450,40 @@
           const y = corner.startsWith("bottom") ? h - pipH - pad : pad;
 
           ctx.save();
-          ctx.beginPath();
-          ctx.roundRect(x, y, pipW, pipH, 12);
+          drawRoundedRect(ctx, x, y, pipW, pipH, 12);
           ctx.clip();
           ctx.drawImage(camVid, x, y, pipW, pipH);
           ctx.restore();
 
           ctx.lineWidth = 2;
           ctx.strokeStyle = "rgba(255,255,255,0.8)";
-          ctx.strokeRect(x, y, pipW, pipH);
+          drawRoundedRect(ctx, x, y, pipW, pipH, 12);
+          ctx.stroke();
         }
         rafId = requestAnimationFrame(draw);
       };
       draw();
 
-      audioCtx = new AudioContext();
-      const dest = audioCtx.createMediaStreamDestination();
-      for (const s of [screenStream, camStream]) {
-        if (s && s.getAudioTracks().length) {
+      const audioTracks = [];
+      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+      const sourcesWithAudio = [screenStream, camStream].filter((s) => s && s.getAudioTracks().length);
+      if (AudioContextCtor && sourcesWithAudio.length) {
+        audioCtx = new AudioContextCtor();
+        const dest = audioCtx.createMediaStreamDestination();
+        for (const s of sourcesWithAudio) {
           audioCtx.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(dest);
         }
+        audioTracks.push(...dest.stream.getAudioTracks());
       }
 
       const canvasTracks = canvas.captureStream(30).getVideoTracks();
-      const outStream = new MediaStream([...canvasTracks, ...dest.stream.getAudioTracks()]);
-      screenStream.getVideoTracks()[0]?.addEventListener("ended", () => stopStream(), { once: true });
+      const outStream = new MediaStream([...canvasTracks, ...audioTracks]);
+      const primaryScreenTrack = screenStream.getVideoTracks()[0];
+      if (primaryScreenTrack) {
+        primaryScreenTrack.addEventListener("ended", () => {
+          if (!isStopping) stopStream();
+        }, { once: true });
+      }
 
       return { stream: outStream, stop };
     }
@@ -492,8 +530,9 @@
       const mixMic = includeMicEl.checked;
       const title = streamTitleEl.value.trim() || `${categorySelectEl.value} Broadcast`;
 
+      let built = null;
       try {
-        const built = isDemo
+        built = isDemo
           ? buildDemoStream()
           : await buildBroadcastStream({ mode, quality, corner, mixMic });
 
@@ -510,24 +549,29 @@
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
 
-        if (db && currentUser) {
-          activeChannelId = `${currentUser.uid}_${Date.now()}`;
-          await setDoc(doc(channelsCollection(), activeChannelId), {
-            hostUid: currentUser.uid,
-            title,
-            category: categorySelectEl.value,
-            mode: isDemo ? "demo" : mode,
-            quality,
-            status: "live",
-            offer: { type: offer.type, sdp: offer.sdp },
-            updatedAt: serverTimestamp()
-          });
-        }
-
         liveBadgeEl.textContent = isDemo ? "DEMO LIVE" : "LIVE";
         liveBadgeEl.classList.add("live");
         startBtn.disabled = true;
         stopBtn.disabled = false;
+
+        if (db && currentUser) {
+          activeChannelId = `${currentUser.uid}_${Date.now()}`;
+          try {
+            await setDoc(doc(channelsCollection(), activeChannelId), {
+              hostUid: currentUser.uid,
+              title,
+              category: categorySelectEl.value,
+              mode: isDemo ? "demo" : mode,
+              quality,
+              status: "live",
+              offer: { type: offer.type, sdp: offer.sdp },
+              updatedAt: serverTimestamp()
+            });
+          } catch (fsErr) {
+            activeChannelId = null;
+            showBanner(`Preview is live, but Firestore signaling failed: ${fsErr.message}`, "warn");
+          }
+        }
       } catch (err) {
         await stopStream();
         showBanner(`Could not start stream: ${err.message}`, "err");
@@ -535,29 +579,34 @@
     }
 
     async function stopStream() {
-      if (activePc) {
-        activePc.close();
-        activePc = null;
-      }
-      if (activeStopFn) {
-        activeStopFn();
-        activeStopFn = null;
-      }
-      previewVideoEl.srcObject = null;
-
-      if (db && activeChannelId) {
-        try {
-          await deleteDoc(doc(channelsCollection(), activeChannelId));
-        } catch {
-          // Ignore cleanup errors on disconnect
+      isStopping = true;
+      try {
+        if (activePc) {
+          activePc.close();
+          activePc = null;
         }
-        activeChannelId = null;
-      }
+        if (activeStopFn) {
+          activeStopFn();
+          activeStopFn = null;
+        }
+        previewVideoEl.srcObject = null;
 
-      liveBadgeEl.textContent = "OFFLINE";
-      liveBadgeEl.classList.remove("live");
-      startBtn.disabled = false;
-      stopBtn.disabled = true;
+        if (db && activeChannelId) {
+          try {
+            await deleteDoc(doc(channelsCollection(), activeChannelId));
+          } catch {
+            // Ignore cleanup errors on disconnect
+          }
+          activeChannelId = null;
+        }
+
+        liveBadgeEl.textContent = "OFFLINE";
+        liveBadgeEl.classList.remove("live");
+        startBtn.disabled = false;
+        stopBtn.disabled = true;
+      } finally {
+        isStopping = false;
+      }
     }
 
     startBtn.addEventListener("click", () => startStream(false));
