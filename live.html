@@ -17,7 +17,12 @@
       --primary-hover: #2563eb;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
 
     body {
       background: var(--bg);
@@ -65,6 +70,10 @@
       font-size: 0.9rem;
       cursor: pointer;
       transition: background 0.15s ease, transform 0.1s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .btn:active { transform: scale(0.97); }
     .btn:hover { background: var(--primary-hover); }
@@ -238,22 +247,23 @@
       <span>Simpleton Live</span>
     </div>
     <div style="display:flex; gap:8px;">
-      <button class="btn btn-live" id="openGoLiveBtn">Go Live</button>
+      <a class="btn btn-ghost" href="./index.html">Portal</a>
+      <button class="btn btn-live" id="openGoLiveBtn" type="button">Go Live</button>
     </div>
   </header>
 
   <div class="container">
     <!-- Navigation Tabs -->
     <div class="tabs">
-      <button class="tab active" data-tab="live">Live Channels</button>
-      <button class="tab" data-tab="past">Past Streams</button>
+      <button class="tab active" data-tab="live" type="button">Live Channels</button>
+      <button class="tab" data-tab="past" type="button">Past Streams</button>
     </div>
 
     <!-- Active Broadcaster Panel -->
     <div class="panel hidden" id="broadcastPanel">
       <div class="row" style="margin-bottom:10px;">
         <strong>Start a Broadcast</strong>
-        <button class="btn btn-ghost" id="closeGoLiveBtn">Close</button>
+        <button class="btn btn-ghost" id="closeGoLiveBtn" type="button">Close</button>
       </div>
 
       <div id="broadcastSetup">
@@ -272,7 +282,7 @@
             <option value="environment">Back Camera</option>
           </select>
         </div>
-        <button class="btn btn-live" id="startStreamBtn">Start Live Stream (480p iPad Safe)</button>
+        <button class="btn btn-live" id="startStreamBtn" type="button">Start Live Stream (480p iPad Safe)</button>
       </div>
 
       <div id="broadcastActive" class="hidden">
@@ -288,7 +298,7 @@
             <div style="font-weight:700;" id="activeBroadcastTitle"></div>
             <div class="status-text" id="broadcastStatus">Broadcasting peer-to-peer...</div>
           </div>
-          <button class="btn btn-live" id="stopStreamBtn">End Stream</button>
+          <button class="btn btn-live" id="stopStreamBtn" type="button">End Stream</button>
         </div>
       </div>
     </div>
@@ -300,7 +310,7 @@
           <div style="font-weight:700; font-size:1.05rem;" id="watchTitle">Channel</div>
           <div class="card-meta" id="watchMeta">Connecting...</div>
         </div>
-        <button class="btn btn-ghost" id="leaveWatchBtn">Back to Channels</button>
+        <button class="btn btn-ghost" id="leaveWatchBtn" type="button">Back to Channels</button>
       </div>
       <div class="video-wrap">
         <video id="remoteVideo" autoplay playsinline controls></video>
@@ -333,19 +343,19 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script>
-    // =========================================================================
-    // 1. PASTE YOUR EXISTING FIREBASE CONFIG FROM index.html HERE
-    // =========================================================================
-   const firebaseConfig = {
-  apiKey: "AIzaSyCVhreao67WJsVkoUFIc8ZW6G-Aqg6Ehck",
-  authDomain: "simpleton-nation.firebaseapp.com",
-  projectId: "simpleton-nation",
-  storageBucket: "simpleton-nation.firebasestorage.app",
-  messagingSenderId: "438712471560",
-  appId: "1:438712471560:web:d6687932abfd52921941bd",
-  measurementId: "G-H2YRY0BVWT"
-}; 
-    firebase.initializeApp(firebaseConfig);
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVhreao67WJsVkoUFIc8ZW6G-Aqg6Ehck",
+      authDomain: "simpleton-nation.firebaseapp.com",
+      projectId: "simpleton-nation",
+      storageBucket: "simpleton-nation.firebasestorage.app",
+      messagingSenderId: "438712471560",
+      appId: "1:438712471560:web:d6687932abfd52921941bd",
+      measurementId: "G-H2YRY0BVWT"
+    };
+
+    if (!firebase.apps.length) {
+      firebase.initializeApp(firebaseConfig);
+    }
     const db = firebase.firestore();
 
     const rtcConfig = {
@@ -386,30 +396,40 @@
     // State
     let localStream = null;
     let activeChannelId = null;
-    let viewerConnections = {};      // viewerId -> RTCPeerConnection
-    let viewerUnsubs = {};           // viewerId -> [unsubFn, ...]
+    let isStartingStream = false;
+    let viewerConnections = {};
+    let viewerUnsubs = {};
+    let viewerAnswerApplied = new Set();
     const handledViewers = new Set();
     let viewersUnsub = null;
 
     let watchingChannelId = null;
+    let joinGeneration = 0;
     let viewerPc = null;
     let watchDocUnsub = null;
     let watchOfferCandidatesUnsub = null;
+    let viewerOfferApplied = false;
 
-    const pendingRemoteCandidates = new Map(); // pc -> RTCIceCandidate[]
+    const pendingRemoteCandidates = new Map();
 
     async function addCandidateSafe(pc, candidateData) {
-      if (!pc || !candidateData) return;
-      const candidate = new RTCIceCandidate(candidateData);
-      if (pc.remoteDescription && pc.remoteDescription.type) {
-        await pc.addIceCandidate(candidate).catch(() => {});
-      } else {
-        if (!pendingRemoteCandidates.has(pc)) pendingRemoteCandidates.set(pc, []);
-        pendingRemoteCandidates.get(pc).push(candidate);
-      }
+      if (!pc || pc.signalingState === "closed" || !candidateData) return;
+      try {
+        const candidate = new RTCIceCandidate(candidateData);
+        if (pc.remoteDescription && pc.remoteDescription.type) {
+          await pc.addIceCandidate(candidate).catch(() => {});
+        } else {
+          if (!pendingRemoteCandidates.has(pc)) pendingRemoteCandidates.set(pc, []);
+          pendingRemoteCandidates.get(pc).push(candidate);
+        }
+      } catch (_) {}
     }
 
     async function flushCandidates(pc) {
+      if (!pc || pc.signalingState === "closed") {
+        pendingRemoteCandidates.delete(pc);
+        return;
+      }
       const queue = pendingRemoteCandidates.get(pc) || [];
       pendingRemoteCandidates.delete(pc);
       for (const c of queue) {
@@ -440,7 +460,7 @@
         emptyLiveState.classList.add("hidden");
 
         snapshot.forEach(doc => {
-          const data = doc.data();
+          const data = doc.data() || {};
           const card = document.createElement("div");
           card.className = "card";
           card.innerHTML = `
@@ -458,6 +478,8 @@
           card.addEventListener("click", () => joinChannel(doc.id, data));
           channelsGrid.appendChild(card);
         });
+      }, () => {
+        emptyLiveState.classList.remove("hidden");
       });
 
     // Listen to past_streams safely
@@ -472,7 +494,7 @@
         emptyPastState.classList.add("hidden");
 
         snapshot.forEach(doc => {
-          const data = doc.data();
+          const data = doc.data() || {};
           const card = document.createElement("div");
           card.className = "card";
           card.innerHTML = `
@@ -501,7 +523,7 @@
     });
 
     closeGoLiveBtn.addEventListener("click", () => {
-      if (activeChannelId) {
+      if (activeChannelId || isStartingStream) {
         alert("Tap 'End Stream' before closing the broadcast panel.");
         return;
       }
@@ -520,20 +542,23 @@
           },
           audio: true
         });
-      } catch (e1) {
-        // Fallback for older iPad Safari rejecting strict constraints
+      } catch (_) {
         try {
           return await navigator.mediaDevices.getUserMedia({
             video: { facingMode },
             audio: true
           });
-        } catch (e2) {
+        } catch (__) {
           return await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
         }
       }
     }
 
     startStreamBtn.addEventListener("click", async () => {
+      if (activeChannelId || isStartingStream) return;
+      isStartingStream = true;
+      startStreamBtn.disabled = true;
+
       const title = document.getElementById("streamTitle").value.trim() || "Live from Simpleton Nation";
       const streamer = document.getElementById("streamerName").value.trim() || "Citizen";
       const facingMode = document.getElementById("facingMode").value;
@@ -541,7 +566,9 @@
       try {
         localStream = await getCameraStream(facingMode);
       } catch (err) {
-        alert("Could not access camera/microphone: " + err.message);
+        isStartingStream = false;
+        startStreamBtn.disabled = false;
+        alert("Could not access camera/microphone: " + (err && err.message ? err.message : err));
         return;
       }
 
@@ -551,18 +578,27 @@
       const channelRef = db.collection("live_channels").doc();
       activeChannelId = channelRef.id;
 
-      await channelRef.set({
-        title,
-        streamer,
-        startedAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
+      try {
+        await channelRef.set({
+          title,
+          streamer,
+          startedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+      } catch (err) {
+        await stopBroadcastInternal();
+        alert("Could not publish channel to Firestore: " + (err && err.message ? err.message : err));
+        return;
+      }
 
+      isStartingStream = false;
+      startStreamBtn.disabled = false;
       broadcastSetup.classList.add("hidden");
       broadcastActive.classList.remove("hidden");
       activeBroadcastTitle.textContent = title;
       broadcastStatus.textContent = "Live! Waiting for viewers to join...";
 
       viewersUnsub = channelRef.collection("viewers").onSnapshot(snap => {
+        if (!activeChannelId) return;
         snap.docChanges().forEach(change => {
           const viewerId = change.doc.id;
           if (change.type === "added") {
@@ -575,7 +611,7 @@
     });
 
     async function handleNewViewer(channelRef, viewerId) {
-      if (handledViewers.has(viewerId)) return;
+      if (!localStream || !activeChannelId || handledViewers.has(viewerId)) return;
       handledViewers.add(viewerId);
 
       const viewerRef = channelRef.collection("viewers").doc(viewerId);
@@ -585,35 +621,46 @@
 
       pc.onconnectionstatechange = () => {
         updateViewerCount();
-        if (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected") {
-          updateViewerCount();
-        }
       };
 
       localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
 
       pc.onicecandidate = event => {
-        if (event.candidate) {
+        if (event.candidate && activeChannelId) {
           viewerRef.collection("offerCandidates").add(event.candidate.toJSON()).catch(() => {});
         }
       };
 
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await viewerRef.set({
-        offer: { type: offer.type, sdp: offer.sdp }
-      }, { merge: true });
+      try {
+        const offer = await pc.createOffer();
+        if (!activeChannelId || pc.signalingState === "closed") return;
+        await pc.setLocalDescription(offer);
+        await viewerRef.set({
+          offer: { type: offer.type, sdp: offer.sdp }
+        }, { merge: true });
+      } catch (_) {
+        cleanupViewer(viewerId);
+        return;
+      }
 
-      // Wait for viewer's answer
       const docUnsub = viewerRef.onSnapshot(async doc => {
         const data = doc.data();
-        if (data && data.answer && !pc.currentRemoteDescription) {
-          await pc.setRemoteDescription(new RTCSessionDescription(data.answer)).catch(() => {});
-          await flushCandidates(pc);
+        if (
+          data &&
+          data.answer &&
+          !viewerAnswerApplied.has(viewerId) &&
+          pc.signalingState === "have-local-offer"
+        ) {
+          viewerAnswerApplied.add(viewerId);
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
+            await flushCandidates(pc);
+          } catch (_) {
+            viewerAnswerApplied.delete(viewerId);
+          }
         }
       });
 
-      // Listen for viewer's ICE candidates
       const candUnsub = viewerRef.collection("answerCandidates").onSnapshot(snap => {
         snap.docChanges().forEach(change => {
           if (change.type === "added") {
@@ -622,21 +669,26 @@
         });
       });
 
-      viewerUnsubs[viewerId].push(docUnsub, candUnsub);
+      if (viewerUnsubs[viewerId]) {
+        viewerUnsubs[viewerId].push(docUnsub, candUnsub);
+      }
     }
 
     function cleanupViewer(viewerId) {
       handledViewers.delete(viewerId);
+      viewerAnswerApplied.delete(viewerId);
 
       if (viewerUnsubs[viewerId]) {
-        viewerUnsubs[viewerId].forEach(unsub => unsub());
+        viewerUnsubs[viewerId].forEach(unsub => {
+          try { unsub(); } catch (_) {}
+        });
         delete viewerUnsubs[viewerId];
       }
 
       const pc = viewerConnections[viewerId];
       if (pc) {
         pendingRemoteCandidates.delete(pc);
-        pc.close();
+        try { pc.close(); } catch (_) {}
         delete viewerConnections[viewerId];
       }
 
@@ -650,12 +702,21 @@
       broadcastViewerCount.textContent = `${connected} watching`;
     }
 
-    // Stop Broadcast & clean up listeners
-    stopStreamBtn.addEventListener("click", async () => {
-      if (viewersUnsub) { viewersUnsub(); viewersUnsub = null; }
+    async function stopBroadcastInternal() {
+      isStartingStream = false;
+      startStreamBtn.disabled = false;
+
+      if (viewersUnsub) {
+        try { viewersUnsub(); } catch (_) {}
+        viewersUnsub = null;
+      }
+
+      const channelIdToDelete = activeChannelId;
+      activeChannelId = null;
 
       Object.keys(viewerConnections).forEach(cleanupViewer);
       handledViewers.clear();
+      viewerAnswerApplied.clear();
 
       if (localStream) {
         localStream.getTracks().forEach(t => t.stop());
@@ -663,23 +724,25 @@
       }
       localVideo.srcObject = null;
 
-      if (activeChannelId) {
-        const idToDelete = activeChannelId;
-        activeChannelId = null;
-        await db.collection("live_channels").doc(idToDelete).delete().catch(() => {});
+      if (channelIdToDelete) {
+        await db.collection("live_channels").doc(channelIdToDelete).delete().catch(() => {});
       }
 
       broadcastActive.classList.add("hidden");
       broadcastSetup.classList.remove("hidden");
       broadcastPanel.classList.add("hidden");
-    });
+    }
+
+    stopStreamBtn.addEventListener("click", stopBroadcastInternal);
 
     // Viewer: Join Channel
     async function joinChannel(channelId, data) {
       if (activeChannelId === channelId) return;
       leaveWatching();
 
+      const myGen = ++joinGeneration;
       watchingChannelId = channelId;
+      viewerOfferApplied = false;
       watchTitle.textContent = data.title || "Live Channel";
       watchMeta.textContent = `Streaming: ${data.streamer || "Citizen"}`;
       watchStatus.textContent = "Connecting...";
@@ -689,10 +752,22 @@
       watchPanel.dataset.viewerId = viewerId;
 
       const viewerRef = db.collection("live_channels").doc(channelId).collection("viewers").doc(viewerId);
-      await viewerRef.set({ joinedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      try {
+        await viewerRef.set({ joinedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      } catch (err) {
+        if (myGen === joinGeneration) {
+          watchStatus.textContent = "Permission / network error";
+        }
+        return;
+      }
 
-      viewerPc = new RTCPeerConnection(rtcConfig);
-      viewerPc.ontrack = event => {
+      if (myGen !== joinGeneration) return;
+
+      const pc = new RTCPeerConnection(rtcConfig);
+      viewerPc = pc;
+
+      pc.ontrack = event => {
+        if (myGen !== joinGeneration) return;
         if (remoteVideo.srcObject !== event.streams[0]) {
           remoteVideo.srcObject = event.streams[0];
           remoteVideo.play().catch(() => {});
@@ -700,37 +775,50 @@
         }
       };
 
-      viewerPc.onconnectionstatechange = () => {
-        if (!viewerPc) return;
-        if (viewerPc.connectionState === "connected") watchStatus.textContent = "Connected";
-        if (viewerPc.connectionState === "disconnected" || viewerPc.connectionState === "failed") {
+      pc.onconnectionstatechange = () => {
+        if (myGen !== joinGeneration || viewerPc !== pc) return;
+        if (pc.connectionState === "connected") watchStatus.textContent = "Connected";
+        if (pc.connectionState === "disconnected" || pc.connectionState === "failed") {
           watchStatus.textContent = "Reconnecting / Offline";
         }
       };
 
-      viewerPc.onicecandidate = event => {
-        if (event.candidate) {
+      pc.onicecandidate = event => {
+        if (event.candidate && myGen === joinGeneration) {
           viewerRef.collection("answerCandidates").add(event.candidate.toJSON()).catch(() => {});
         }
       };
 
       watchDocUnsub = viewerRef.onSnapshot(async doc => {
+        if (myGen !== joinGeneration || viewerPc !== pc) return;
         const vData = doc.data();
-        if (vData && vData.offer && viewerPc && !viewerPc.currentRemoteDescription) {
-          await viewerPc.setRemoteDescription(new RTCSessionDescription(vData.offer)).catch(() => {});
-          await flushCandidates(viewerPc);
-          const answer = await viewerPc.createAnswer();
-          await viewerPc.setLocalDescription(answer);
-          await viewerRef.set({
-            answer: { type: answer.type, sdp: answer.sdp }
-          }, { merge: true });
+        if (
+          vData &&
+          vData.offer &&
+          !viewerOfferApplied &&
+          pc.signalingState === "stable"
+        ) {
+          viewerOfferApplied = true;
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(vData.offer));
+            await flushCandidates(pc);
+            const answer = await pc.createAnswer();
+            if (myGen !== joinGeneration || viewerPc !== pc) return;
+            await pc.setLocalDescription(answer);
+            await viewerRef.set({
+              answer: { type: answer.type, sdp: answer.sdp }
+            }, { merge: true });
+          } catch (_) {
+            viewerOfferApplied = false;
+          }
         }
       });
 
       watchOfferCandidatesUnsub = viewerRef.collection("offerCandidates").onSnapshot(snap => {
+        if (myGen !== joinGeneration || viewerPc !== pc) return;
         snap.docChanges().forEach(change => {
           if (change.type === "added") {
-            addCandidateSafe(viewerPc, change.doc.data());
+            addCandidateSafe(pc, change.doc.data());
           }
         });
       });
@@ -739,11 +827,20 @@
     leaveWatchBtn.addEventListener("click", leaveWatching);
 
     function leaveWatching() {
-      if (watchDocUnsub) { watchDocUnsub(); watchDocUnsub = null; }
-      if (watchOfferCandidatesUnsub) { watchOfferCandidatesUnsub(); watchOfferCandidatesUnsub = null; }
+      joinGeneration++;
+      viewerOfferApplied = false;
+
+      if (watchDocUnsub) {
+        try { watchDocUnsub(); } catch (_) {}
+        watchDocUnsub = null;
+      }
+      if (watchOfferCandidatesUnsub) {
+        try { watchOfferCandidatesUnsub(); } catch (_) {}
+        watchOfferCandidatesUnsub = null;
+      }
       if (viewerPc) {
         pendingRemoteCandidates.delete(viewerPc);
-        viewerPc.close();
+        try { viewerPc.close(); } catch (_) {}
         viewerPc = null;
       }
       remoteVideo.srcObject = null;
