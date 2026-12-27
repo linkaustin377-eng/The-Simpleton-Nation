@@ -2,823 +2,569 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Simpleton Live — Live Channels</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simpleton Live — Broadcast Studio</title>
   <style>
     :root {
-      --bg: #0f1115;
-      --surface: #181b22;
-      --surface-hover: #222631;
-      --border: #2b303c;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
-      --accent: #ef4444;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
+      --bg: #090b10;
+      --panel: #121722;
+      --panel-2: #182030;
+      --border: #273249;
+      --text: #eef3ff;
+      --muted: #9fb0cc;
+      --accent: #4f8cff;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
     }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
+    * { box-sizing: border-box; }
     body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
-      padding-bottom: 40px;
+      padding: 16px;
     }
-
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px 18px;
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      position: sticky;
-      top: 0;
-      z-index: 20;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 1.05rem;
-      letter-spacing: 0.2px;
-    }
-
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 8px rgba(239, 68, 68, 0.7);
-    }
-
-    .btn {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 9px 14px;
-      font-weight: 600;
-      font-size: 0.9rem;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .btn:active { transform: scale(0.97); }
-    .btn:hover { background: var(--primary-hover); }
-    .btn-live { background: var(--accent); }
-    .btn-live:hover { background: #dc2626; }
-    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
-    .btn-ghost:hover { background: var(--surface-hover); }
-
-    .container {
-      max-width: 960px;
+    .wrap {
+      max-width: 1120px;
       margin: 0 auto;
-      padding: 16px;
+      display: grid;
+      gap: 16px;
     }
-
-    .tabs {
+    .topbar {
       display: flex;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-
-    .tab {
-      padding: 8px 16px;
-      border-radius: 999px;
-      background: var(--surface);
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--panel);
       border: 1px solid var(--border);
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 0.9rem;
-      cursor: pointer;
-    }
-
-    .tab.active {
-      background: var(--text);
-      color: #000;
-      border-color: var(--text);
-    }
-
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 18px;
-    }
-
-    .hidden { display: none !important; }
-
-    .video-wrap {
-      position: relative;
-      width: 100%;
-      background: #000;
       border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .title { margin: 0; font-size: 1.15rem; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+    .banner {
+      display: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      font-size: 0.9rem;
+    }
+    .banner.show { display: block; }
+    .banner.warn { border-color: var(--warn); color: #fde68a; }
+    .banner.err { border-color: var(--danger); color: #fecaca; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1.6fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+    }
+    .stage {
+      position: relative;
+      background: #05070b;
+      border: 1px solid var(--border);
+      border-radius: 10px;
       overflow: hidden;
       aspect-ratio: 16 / 9;
-      margin-bottom: 12px;
+      display: grid;
+      place-items: center;
     }
-
     video {
       width: 100%;
       height: 100%;
-      object-fit: cover;
-      background: #000;
+      object-fit: contain;
+      background: #05070b;
     }
-
-    .video-overlay {
+    .badge {
       position: absolute;
       top: 10px;
       left: 10px;
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      pointer-events: none;
+      background: rgba(9, 11, 16, 0.82);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
     }
-
-    .badge-live {
-      background: var(--accent);
-      color: #fff;
-      font-size: 0.72rem;
-      font-weight: 800;
-      padding: 4px 8px;
-      border-radius: 6px;
-      letter-spacing: 0.5px;
-    }
-
-    .badge-info {
-      background: rgba(0, 0, 0, 0.65);
-      color: #fff;
-      font-size: 0.75rem;
-      padding: 4px 8px;
-      border-radius: 6px;
-    }
-
-    .grid {
+    .badge.live { border-color: var(--danger); color: #fca5a5; }
+    .controls-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: 14px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
     }
-
-    .card {
-      background: var(--surface);
+    label {
+      display: grid;
+      gap: 5px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    input, select, button {
+      font: inherit;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      cursor: pointer;
-    }
-
-    .card-thumb {
-      height: 120px;
-      background: linear-gradient(135deg, #1e293b, #0f172a);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      font-size: 1.8rem;
-    }
-
-    .card-body { padding: 12px; }
-    .card-title { font-weight: 700; font-size: 0.98rem; margin-bottom: 4px; }
-    .card-meta { font-size: 0.82rem; color: var(--muted); }
-
-    .field { margin-bottom: 12px; }
-    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; }
-    input[type="text"], select {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
-      background: var(--bg);
+      padding: 9px 11px;
       color: var(--text);
-      font-size: 0.95rem;
+      background: var(--panel-2);
     }
-
     .row {
       display: flex;
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    button.ghost { background: transparent; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+    .channels {
+      display: grid;
+      gap: 8px;
+    }
+    .channel-item {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
     }
-
-    .status-text {
-      font-size: 0.85rem;
-      color: var(--muted);
-      margin-top: 8px;
-    }
-
-    .banner-err {
-      background: #3b1116;
-      border: 1px solid #991b1b;
-      color: #fecaca;
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 14px;
-      font-size: 0.85rem;
-    }
-
-    .empty-state {
-      text-align: center;
-      padding: 40px 16px;
-      color: var(--muted);
-      background: var(--surface);
-      border: 1px dashed var(--border);
-      border-radius: 12px;
-    }
+    .small { font-size: 0.8rem; color: var(--muted); }
   </style>
 </head>
 <body>
-
-  <header>
-    <div class="brand">
-      <span class="brand-dot"></span>
-      <span>Simpleton Live</span>
-    </div>
-    <div style="display:flex; gap:8px;">
-      <a class="btn btn-ghost" href="./index.html">Portal</a>
-      <button class="btn btn-live" id="openGoLiveBtn" type="button">Go Live</button>
-    </div>
-  </header>
-
-  <div class="container">
-    <div class="banner-err hidden" id="diagBanner"></div>
-
-    <div class="tabs">
-      <button class="tab active" data-tab="live" type="button">Live Channels</button>
-      <button class="tab" data-tab="past" type="button">Past Streams</button>
-    </div>
-
-    <div class="panel hidden" id="broadcastPanel">
-      <div class="row" style="margin-bottom:10px;">
-        <strong>Start a Broadcast</strong>
-        <button class="btn btn-ghost" id="closeGoLiveBtn" type="button">Close</button>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1 class="title">Simpleton Live Studio</h1>
+        <div class="sub">Screen Share + Face Cam composite, Web Audio mixing, and Firestore WebRTC signaling</div>
       </div>
-
-      <div id="broadcastSetup">
-        <div class="field">
-          <label for="streamTitle">Stream Title</label>
-          <input type="text" id="streamTitle" placeholder="e.g. Simpleton Hangout" maxlength="60" />
-        </div>
-        <div class="field">
-          <label for="streamerName">Your Citizen Name</label>
-          <input type="text" id="streamerName" placeholder="e.g. President" maxlength="30" />
-        </div>
-        <div class="field">
-          <label for="facingMode">Camera</label>
-          <select id="facingMode">
-            <option value="user">Front Camera</option>
-            <option value="environment">Back Camera</option>
-          </select>
-        </div>
-        <button class="btn btn-live" id="startStreamBtn" type="button">Start Live Stream (480p iPad Safe)</button>
+      <div class="row">
+        <span id="authStatus" class="small">Auth: connecting...</span>
       </div>
+    </div>
 
-      <div id="broadcastActive" class="hidden">
-        <div class="video-wrap">
-          <video id="localVideo" autoplay muted playsinline></video>
-          <div class="video-overlay">
-            <span class="badge-live">LIVE</span>
-            <span class="badge-info" id="broadcastViewerCount">0 watching</span>
-          </div>
+    <div id="banner" class="banner" role="status"></div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="stage">
+          <span id="liveBadge" class="badge">OFFLINE</span>
+          <video id="previewVideo" autoplay playsinline muted></video>
         </div>
+
         <div class="row">
-          <div>
-            <div style="font-weight:700;" id="activeBroadcastTitle"></div>
-            <div class="status-text" id="broadcastStatus">Broadcasting peer-to-peer...</div>
-          </div>
-          <button class="btn btn-live" id="stopStreamBtn" type="button">End Stream</button>
+          <button id="startBtn" class="primary">Start Live Stream</button>
+          <button id="stopBtn" class="danger" disabled>End Stream</button>
+          <button id="demoBtn" class="ghost">Demo Canvas Fallback</button>
+        </div>
+
+        <div class="controls-grid">
+          <label>
+            Stream Title
+            <input id="streamTitle" type="text" placeholder="Xbox Series S Ranked Night" />
+          </label>
+          <label>
+            Category / Console
+            <select id="categorySelect">
+              <option value="Xbox Remote Play">Xbox Remote Play</option>
+              <option value="Switch 2 (TV Cam)">Switch 2 (TV Cam)</option>
+              <option value="N64 (TV Cam)">N64 (TV Cam)</option>
+              <option value="Simpleton Event">Simpleton Event</option>
+            </select>
+          </label>
+          <label>
+            Video Source
+            <select id="sourceSelect">
+              <option value="screen_cam">Screen Share + Face Cam</option>
+              <option value="screen">Screen Share Only</option>
+              <option value="camera">Camera Only</option>
+            </select>
+          </label>
+          <label>
+            Resolution
+            <select id="qualitySelect">
+              <option value="720p">720p (1280x720)</option>
+              <option value="480p">480p (854x480)</option>
+            </select>
+          </label>
+          <label>
+            Face Cam Corner
+            <select id="cornerSelect">
+              <option value="bottom-right">Bottom Right</option>
+              <option value="bottom-left">Bottom Left</option>
+              <option value="top-right">Top Right</option>
+              <option value="top-left">Top Left</option>
+            </select>
+          </label>
+          <label class="check" style="align-self: end; padding-bottom: 8px;">
+            <input id="includeMic" type="checkbox" checked />
+            Mix Microphone Audio
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <strong>Live Channels</strong>
+          <span id="channelCount" class="small">0 active</span>
+        </div>
+        <div id="channelsList" class="channels">
+          <div class="small">No active broadcasts yet.</div>
         </div>
       </div>
     </div>
-
-    <div class="panel hidden" id="watchPanel">
-      <div class="row" style="margin-bottom:10px;">
-        <div>
-          <div style="font-weight:700; font-size:1.05rem;" id="watchTitle">Channel</div>
-          <div class="card-meta" id="watchMeta">Connecting...</div>
-        </div>
-        <button class="btn btn-ghost" id="leaveWatchBtn" type="button">Back to Channels</button>
-      </div>
-      <div class="video-wrap">
-        <video id="remoteVideo" autoplay playsinline controls></video>
-        <div class="video-overlay">
-          <span class="badge-live">LIVE</span>
-          <span class="badge-info" id="watchStatus">Connecting...</span>
-        </div>
-      </div>
-    </div>
-
-    <section id="liveSection">
-      <div class="grid" id="channelsGrid"></div>
-      <div class="empty-state hidden" id="emptyLiveState">
-        No one is live right now. Tap <strong>Go Live</strong> above to start a channel.
-      </div>
-    </section>
-
-    <section id="pastSection" class="hidden">
-      <div class="grid" id="pastGrid"></div>
-      <div class="empty-state hidden" id="emptyPastState">
-        No past streams saved yet.
-      </div>
-    </section>
   </div>
 
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script>
-    const diagBanner = document.getElementById("diagBanner");
-    function showError(msg) {
-      diagBanner.textContent = msg;
-      diagBanner.classList.remove("hidden");
-    }
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-    const tabs = document.querySelectorAll(".tab");
-    const liveSection = document.getElementById("liveSection");
-    const pastSection = document.getElementById("pastSection");
-    const channelsGrid = document.getElementById("channelsGrid");
-    const emptyLiveState = document.getElementById("emptyLiveState");
-    const pastGrid = document.getElementById("pastGrid");
-    const emptyPastState = document.getElementById("emptyPastState");
-
-    const openGoLiveBtn = document.getElementById("openGoLiveBtn");
-    const closeGoLiveBtn = document.getElementById("closeGoLiveBtn");
-    const broadcastPanel = document.getElementById("broadcastPanel");
-    const broadcastSetup = document.getElementById("broadcastSetup");
-    const broadcastActive = document.getElementById("broadcastActive");
-    const startStreamBtn = document.getElementById("startStreamBtn");
-    const stopStreamBtn = document.getElementById("stopStreamBtn");
-    const localVideo = document.getElementById("localVideo");
-    const activeBroadcastTitle = document.getElementById("activeBroadcastTitle");
-    const broadcastViewerCount = document.getElementById("broadcastViewerCount");
-    const broadcastStatus = document.getElementById("broadcastStatus");
-
-    const watchPanel = document.getElementById("watchPanel");
-    const watchTitle = document.getElementById("watchTitle");
-    const watchMeta = document.getElementById("watchMeta");
-    const watchStatus = document.getElementById("watchStatus");
-    const remoteVideo = document.getElementById("remoteVideo");
-    const leaveWatchBtn = document.getElementById("leaveWatchBtn");
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    // Wire UI buttons FIRST so tabs and Go Live always respond
-    tabs.forEach(tab => {
-      tab.addEventListener("click", () => {
-        tabs.forEach(t => t.classList.remove("active"));
-        tab.classList.add("active");
-        const target = tab.dataset.tab;
-        liveSection.classList.toggle("hidden", target !== "live");
-        pastSection.classList.toggle("hidden", target !== "past");
-      });
-    });
-
-    openGoLiveBtn.addEventListener("click", () => {
-      leaveWatching();
-      broadcastPanel.classList.remove("hidden");
-    });
-
-    closeGoLiveBtn.addEventListener("click", () => {
-      if (activeChannelId || isStartingStream) {
-        alert("Tap 'End Stream' before closing the broadcast panel.");
-        return;
-      }
-      broadcastPanel.classList.add("hidden");
-    });
-
+    // Replace with your Simpleton Nation Firebase config if not injected globally
     const firebaseConfig = {
-      apiKey: "AIzaSyCVhreao67WJsVkoUFIc8ZW6G-Aqg6Ehck",
-      authDomain: "simpleton-nation.firebaseapp.com",
-      projectId: "simpleton-nation",
-      storageBucket: "simpleton-nation.firebasestorage.app",
-      messagingSenderId: "438712471560",
-      appId: "1:438712471560:web:d6687932abfd52921941bd",
-      measurementId: "G-H2YRY0BVWT"
-    };
+  apiKey: "AIzaSyCVhreao67WJsVkoUFIc8ZW6G-Aqg6Ehck",
+  authDomain: "simpleton-nation.firebaseapp.com",
+  projectId: "simpleton-nation",
+  storageBucket: "simpleton-nation.firebasestorage.app",
+  messagingSenderId: "438712471560",
+  appId: "1:438712471560:web:d6687932abfd52921941bd",
+  measurementId: "G-H2YRY0BVWT"
+};
+    const appId = window.__APP_ID__ || "simpleton-nation";
+
+    const bannerEl = document.getElementById("banner");
+    const authStatusEl = document.getElementById("authStatus");
+    const liveBadgeEl = document.getElementById("liveBadge");
+    const previewVideoEl = document.getElementById("previewVideo");
+    const channelsListEl = document.getElementById("channelsList");
+    const channelCountEl = document.getElementById("channelCount");
+
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const demoBtn = document.getElementById("demoBtn");
+
+    const streamTitleEl = document.getElementById("streamTitle");
+    const categorySelectEl = document.getElementById("categorySelect");
+    const sourceSelectEl = document.getElementById("sourceSelect");
+    const qualitySelectEl = document.getElementById("qualitySelect");
+    const cornerSelectEl = document.getElementById("cornerSelect");
+    const includeMicEl = document.getElementById("includeMic");
 
     let db = null;
-    try {
-      if (typeof firebase !== "undefined") {
-        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
-        db = firebase.firestore();
-      } else {
-        showError("Firebase SDK failed to load. Tabs and camera preview still work.");
-      }
-    } catch (e) {
-      showError("Firebase init error: " + e.message);
-    }
-
-    const rtcConfig = {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
-    };
-
-    let localStream = null;
+    let auth = null;
+    let currentUser = null;
     let activeChannelId = null;
-    let isStartingStream = false;
-    let viewerConnections = {};
-    let viewerUnsubs = {};
-    let viewerAnswerApplied = new Set();
-    const handledViewers = new Set();
-    let viewersUnsub = null;
+    let activeStopFn = null;
+    let activePc = null;
 
-    let watchingChannelId = null;
-    let joinGeneration = 0;
-    let viewerPc = null;
-    let watchDocUnsub = null;
-    let watchOfferCandidatesUnsub = null;
-    let viewerOfferApplied = false;
-    const pendingRemoteCandidates = new Map();
+    function showBanner(msg, type = "warn") {
+      bannerEl.textContent = msg;
+      bannerEl.className = `banner show ${type}`;
+    }
+    function hideBanner() {
+      bannerEl.className = "banner";
+    }
 
-    async function addCandidateSafe(pc, candidateData) {
-      if (!pc || pc.signalingState === "closed" || !candidateData) return;
-      try {
-        const candidate = new RTCIceCandidate(candidateData);
-        if (pc.remoteDescription && pc.remoteDescription.type) {
-          await pc.addIceCandidate(candidate).catch(() => {});
-        } else {
-          if (!pendingRemoteCandidates.has(pc)) pendingRemoteCandidates.set(pc, []);
-          pendingRemoteCandidates.get(pc).push(candidate);
+    try {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        authStatusEl.textContent = user ? `Auth: ${user.uid.slice(0, 8)}...` : "Auth: signed out";
+      });
+
+      await signInAnonymously(auth);
+      subscribeChannels();
+    } catch (err) {
+      authStatusEl.textContent = "Auth: offline/demo mode";
+      showBanner(`Firestore init skipped (${err.message}). Demo/local preview still works.`, "warn");
+    }
+
+    function channelsCollection() {
+      return collection(db, "artifacts", appId, "public", "data", "live_channels");
+    }
+
+    function subscribeChannels() {
+      if (!db) return;
+      onSnapshot(
+        channelsCollection(),
+        (snap) => {
+          const docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          channelCountEl.textContent = `${docs.length} active`;
+          if (!docs.length) {
+            channelsListEl.innerHTML = `<div class="small">No active broadcasts yet.</div>`;
+            return;
+          }
+          channelsListEl.innerHTML = docs
+            .map(
+              (ch) => `
+              <div class="channel-item">
+                <div>
+                  <strong>${escapeHtml(ch.title || "Untitled Stream")}</strong>
+                  <div class="small">${escapeHtml(ch.category || "Gameplay")} · ${escapeHtml(ch.mode || "live")}</div>
+                </div>
+                <span class="small">${ch.status || "live"}</span>
+              </div>`
+            )
+            .join("");
+        },
+        (err) => {
+          showBanner(`Firestore read error: ${err.message}`, "err");
         }
-      } catch (_) {}
+      );
     }
 
-    async function flushCandidates(pc) {
-      if (!pc || pc.signalingState === "closed") {
-        pendingRemoteCandidates.delete(pc);
-        return;
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
+      }[m]));
+    }
+
+    async function buildBroadcastStream({ mode, quality, corner, mixMic }) {
+      const [w, h] = quality === "480p" ? [854, 480] : [1280, 720];
+      const tracksToCleanup = [];
+      let rafId = 0;
+      let audioCtx = null;
+
+      const stop = () => {
+        if (rafId) cancelAnimationFrame(rafId);
+        tracksToCleanup.forEach((t) => t.stop());
+        if (audioCtx) audioCtx.close().catch(() => {});
+      };
+
+      if (mode === "camera") {
+        const camStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: w }, height: { ideal: h }, facingMode: "environment" },
+          audio: mixMic
+        });
+        camStream.getTracks().forEach((t) => tracksToCleanup.push(t));
+        return { stream: camStream, stop };
       }
-      const queue = pendingRemoteCandidates.get(pc) || [];
-      pendingRemoteCandidates.delete(pc);
-      for (const c of queue) {
-        await pc.addIceCandidate(c).catch(() => {});
-      }
-    }
 
-    if (db) {
-      db.collection("live_channels")
-        .orderBy("startedAt", "desc")
-        .onSnapshot(snapshot => {
-          channelsGrid.innerHTML = "";
-          if (snapshot.empty) {
-            emptyLiveState.classList.remove("hidden");
-            return;
-          }
-          emptyLiveState.classList.add("hidden");
-          snapshot.forEach(doc => {
-            const data = doc.data() || {};
-            const card = document.createElement("div");
-            card.className = "card";
-            card.innerHTML = `
-              <div class="card-thumb"><div class="video-overlay"><span class="badge-live">LIVE</span></div>📺</div>
-              <div class="card-body">
-                <div class="card-title">${escapeHtml(data.title || "Untitled Stream")}</div>
-                <div class="card-meta">${escapeHtml(data.streamer || "Citizen")}</div>
-              </div>
-            `;
-            card.addEventListener("click", () => joinChannel(doc.id, data));
-            channelsGrid.appendChild(card);
-          });
-        }, err => {
-          emptyLiveState.classList.remove("hidden");
-          showError("Firestore live_channels error: " + err.message);
-        });
+      const screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 } },
+        audio: true
+      });
+      screenStream.getTracks().forEach((t) => tracksToCleanup.push(t));
 
-      db.collection("past_streams")
-        .orderBy("date", "desc")
-        .onSnapshot(snapshot => {
-          pastGrid.innerHTML = "";
-          if (snapshot.empty) {
-            emptyPastState.classList.remove("hidden");
-            return;
-          }
-          emptyPastState.classList.add("hidden");
-          snapshot.forEach(doc => {
-            const data = doc.data() || {};
-            const card = document.createElement("div");
-            card.className = "card";
-            card.innerHTML = `
-              <div class="card-thumb">🎬</div>
-              <div class="card-body">
-                <div class="card-title">${escapeHtml(data.title || "Past Stream")}</div>
-                <div class="card-meta">${escapeHtml(data.streamer || "Citizen")}</div>
-              </div>
-            `;
-            card.addEventListener("click", () => {
-              if (/^https?:\/\//i.test(data.url || "")) {
-                window.open(data.url, "_blank", "noopener,noreferrer");
-              }
-            });
-            pastGrid.appendChild(card);
-          });
-        }, () => {
-          emptyPastState.classList.remove("hidden");
-        });
-    } else {
-      emptyLiveState.classList.remove("hidden");
-      emptyPastState.classList.remove("hidden");
-    }
-
-    async function getCameraStream(facingMode) {
-      try {
-        return await navigator.mediaDevices.getUserMedia({
-          video: { facingMode, width: { ideal: 640, max: 854 }, height: { ideal: 360, max: 480 }, frameRate: { ideal: 24, max: 30 } },
-          audio: true
-        });
-      } catch (_) {
+      let camStream = null;
+      if (mode === "screen_cam" || mixMic) {
         try {
-          return await navigator.mediaDevices.getUserMedia({ video: { facingMode }, audio: true });
-        } catch (__) {
-          return await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: mode === "screen_cam" ? { width: { ideal: 320 }, height: { ideal: 240 }, facingMode: "user" } : false,
+            audio: mixMic
+          });
+          camStream.getTracks().forEach((t) => tracksToCleanup.push(t));
+        } catch (err) {
+          showBanner(`Face cam/mic fallback: ${err.message}`, "warn");
         }
       }
+
+      const screenVid = document.createElement("video");
+      screenVid.srcObject = screenStream;
+      screenVid.muted = true;
+      await screenVid.play();
+
+      const camVid = document.createElement("video");
+      if (camStream && camStream.getVideoTracks().length) {
+        camVid.srcObject = camStream;
+        camVid.muted = true;
+        await camVid.play();
+      }
+
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+
+      const draw = () => {
+        ctx.fillStyle = "#05070b";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(screenVid, 0, 0, w, h);
+
+        if (camVid.readyState >= 2 && mode === "screen_cam") {
+          const pipW = Math.round(w * 0.22);
+          const ratio = camVid.videoHeight && camVid.videoWidth ? camVid.videoHeight / camVid.videoWidth : 0.75;
+          const pipH = Math.round(pipW * ratio);
+          const pad = 16;
+          const x = corner.endsWith("right") ? w - pipW - pad : pad;
+          const y = corner.startsWith("bottom") ? h - pipH - pad : pad;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(x, y, pipW, pipH, 12);
+          ctx.clip();
+          ctx.drawImage(camVid, x, y, pipW, pipH);
+          ctx.restore();
+
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "rgba(255,255,255,0.8)";
+          ctx.strokeRect(x, y, pipW, pipH);
+        }
+        rafId = requestAnimationFrame(draw);
+      };
+      draw();
+
+      audioCtx = new AudioContext();
+      const dest = audioCtx.createMediaStreamDestination();
+      for (const s of [screenStream, camStream]) {
+        if (s && s.getAudioTracks().length) {
+          audioCtx.createMediaStreamSource(new MediaStream(s.getAudioTracks())).connect(dest);
+        }
+      }
+
+      const canvasTracks = canvas.captureStream(30).getVideoTracks();
+      const outStream = new MediaStream([...canvasTracks, ...dest.stream.getAudioTracks()]);
+      screenStream.getVideoTracks()[0]?.addEventListener("ended", () => stopStream(), { once: true });
+
+      return { stream: outStream, stop };
     }
 
-    startStreamBtn.addEventListener("click", async () => {
-      if (activeChannelId || isStartingStream) return;
-      isStartingStream = true;
-      startStreamBtn.disabled = true;
+    function buildDemoStream() {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1280;
+      canvas.height = 720;
+      const ctx = canvas.getContext("2d");
+      let frame = 0;
+      let rafId = 0;
 
-      const title = document.getElementById("streamTitle").value.trim() || "Live from Simpleton Nation";
-      const streamer = document.getElementById("streamerName").value.trim() || "Citizen";
-      const facingMode = document.getElementById("facingMode").value;
+      const draw = () => {
+        frame += 1;
+        ctx.fillStyle = "#0b1120";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#4f8cff";
+        ctx.font = "bold 44px system-ui, sans-serif";
+        ctx.fillText("SIMPLETON LIVE — DEMO PREVIEW", 70, 140);
+        ctx.fillStyle = "#9fb0cc";
+        ctx.font = "26px system-ui, sans-serif";
+        ctx.fillText(`Frame ${frame} · Local Canvas Fallback`, 70, 200);
+        rafId = requestAnimationFrame(draw);
+      };
+      draw();
 
-      try {
-        localStream = await getCameraStream(facingMode);
-      } catch (err) {
-        isStartingStream = false;
-        startStreamBtn.disabled = false;
-        showError("Camera/mic blocked: " + (err && err.message ? err.message : err));
-        return;
-      }
-
-      localVideo.srcObject = localStream;
-      localVideo.play().catch(() => {});
-
-      if (!db) {
-        isStartingStream = false;
-        startStreamBtn.disabled = false;
-        activeChannelId = "local-preview";
-        broadcastSetup.classList.add("hidden");
-        broadcastActive.classList.remove("hidden");
-        activeBroadcastTitle.textContent = title;
-        broadcastStatus.textContent = "Local camera preview only (Firestore unavailable).";
-        return;
-      }
-
-      const channelRef = db.collection("live_channels").doc();
-      activeChannelId = channelRef.id;
-
-      try {
-        await channelRef.set({
-          title,
-          streamer,
-          startedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-      } catch (err) {
-        await stopBroadcastInternal();
-        showError("Firestore write failed (check Rules for live_channels): " + err.message);
-        return;
-      }
-
-      isStartingStream = false;
-      startStreamBtn.disabled = false;
-      broadcastSetup.classList.add("hidden");
-      broadcastActive.classList.remove("hidden");
-      activeBroadcastTitle.textContent = title;
-      broadcastStatus.textContent = "Live! Waiting for viewers to join...";
-
-      viewersUnsub = channelRef.collection("viewers").onSnapshot(snap => {
-        if (!activeChannelId) return;
-        snap.docChanges().forEach(change => {
-          const viewerId = change.doc.id;
-          if (change.type === "added") handleNewViewer(channelRef, viewerId);
-          else if (change.type === "removed") cleanupViewer(viewerId);
-        });
-      });
-    });
-
-    async function handleNewViewer(channelRef, viewerId) {
-      if (!localStream || !activeChannelId || handledViewers.has(viewerId)) return;
-      handledViewers.add(viewerId);
-
-      const viewerRef = channelRef.collection("viewers").doc(viewerId);
-      const pc = new RTCPeerConnection(rtcConfig);
-      viewerConnections[viewerId] = pc;
-      viewerUnsubs[viewerId] = [];
-
-      pc.onconnectionstatechange = () => updateViewerCount();
-      localStream.getTracks().forEach(track => pc.addTrack(track, localStream));
-
-      pc.onicecandidate = event => {
-        if (event.candidate && activeChannelId) {
-          viewerRef.collection("offerCandidates").add(event.candidate.toJSON()).catch(() => {});
+      const stream = canvas.captureStream(30);
+      return {
+        stream,
+        stop: () => {
+          cancelAnimationFrame(rafId);
+          stream.getTracks().forEach((t) => t.stop());
         }
       };
+    }
+
+    async function startStream(isDemo = false) {
+      await stopStream();
+      hideBanner();
+
+      const mode = sourceSelectEl.value;
+      const quality = qualitySelectEl.value;
+      const corner = cornerSelectEl.value;
+      const mixMic = includeMicEl.checked;
+      const title = streamTitleEl.value.trim() || `${categorySelectEl.value} Broadcast`;
 
       try {
+        const built = isDemo
+          ? buildDemoStream()
+          : await buildBroadcastStream({ mode, quality, corner, mixMic });
+
+        activeStopFn = built.stop;
+        previewVideoEl.srcObject = built.stream;
+        await previewVideoEl.play();
+
+        const pc = new RTCPeerConnection({
+          iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+        });
+        activePc = pc;
+        built.stream.getTracks().forEach((track) => pc.addTrack(track, built.stream));
+
         const offer = await pc.createOffer();
-        if (!activeChannelId || pc.signalingState === "closed") return;
         await pc.setLocalDescription(offer);
-        await viewerRef.set({ offer: { type: offer.type, sdp: offer.sdp } }, { merge: true });
-      } catch (_) {
-        cleanupViewer(viewerId);
-        return;
-      }
 
-      const docUnsub = viewerRef.onSnapshot(async doc => {
-        const data = doc.data();
-        if (data && data.answer && !viewerAnswerApplied.has(viewerId) && pc.signalingState === "have-local-offer") {
-          viewerAnswerApplied.add(viewerId);
-          try {
-            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
-            await flushCandidates(pc);
-          } catch (_) {
-            viewerAnswerApplied.delete(viewerId);
-          }
+        if (db && currentUser) {
+          activeChannelId = `${currentUser.uid}_${Date.now()}`;
+          await setDoc(doc(channelsCollection(), activeChannelId), {
+            hostUid: currentUser.uid,
+            title,
+            category: categorySelectEl.value,
+            mode: isDemo ? "demo" : mode,
+            quality,
+            status: "live",
+            offer: { type: offer.type, sdp: offer.sdp },
+            updatedAt: serverTimestamp()
+          });
         }
-      });
 
-      const candUnsub = viewerRef.collection("answerCandidates").onSnapshot(snap => {
-        snap.docChanges().forEach(change => {
-          if (change.type === "added") addCandidateSafe(pc, change.doc.data());
-        });
-      });
-
-      if (viewerUnsubs[viewerId]) viewerUnsubs[viewerId].push(docUnsub, candUnsub);
-    }
-
-    function cleanupViewer(viewerId) {
-      handledViewers.delete(viewerId);
-      viewerAnswerApplied.delete(viewerId);
-      if (viewerUnsubs[viewerId]) {
-        viewerUnsubs[viewerId].forEach(unsub => { try { unsub(); } catch (_) {} });
-        delete viewerUnsubs[viewerId];
-      }
-      const pc = viewerConnections[viewerId];
-      if (pc) {
-        pendingRemoteCandidates.delete(pc);
-        try { pc.close(); } catch (_) {}
-        delete viewerConnections[viewerId];
-      }
-      updateViewerCount();
-    }
-
-    function updateViewerCount() {
-      const connected = Object.values(viewerConnections).filter(pc => pc.connectionState === "connected").length;
-      broadcastViewerCount.textContent = `${connected} watching`;
-    }
-
-    async function stopBroadcastInternal() {
-      isStartingStream = false;
-      startStreamBtn.disabled = false;
-      if (viewersUnsub) { try { viewersUnsub(); } catch (_) {} viewersUnsub = null; }
-      const channelIdToDelete = activeChannelId;
-      activeChannelId = null;
-
-      Object.keys(viewerConnections).forEach(cleanupViewer);
-      handledViewers.clear();
-      viewerAnswerApplied.clear();
-
-      if (localStream) {
-        localStream.getTracks().forEach(t => t.stop());
-        localStream = null;
-      }
-      localVideo.srcObject = null;
-
-      if (db && channelIdToDelete && channelIdToDelete !== "local-preview") {
-        await db.collection("live_channels").doc(channelIdToDelete).delete().catch(() => {});
-      }
-
-      broadcastActive.classList.add("hidden");
-      broadcastSetup.classList.remove("hidden");
-      broadcastPanel.classList.add("hidden");
-    }
-
-    stopStreamBtn.addEventListener("click", stopBroadcastInternal);
-
-    async function joinChannel(channelId, data) {
-      if (!db || activeChannelId === channelId) return;
-      leaveWatching();
-
-      const myGen = ++joinGeneration;
-      watchingChannelId = channelId;
-      viewerOfferApplied = false;
-      watchTitle.textContent = data.title || "Live Channel";
-      watchMeta.textContent = `Streaming: ${data.streamer || "Citizen"}`;
-      watchStatus.textContent = "Connecting...";
-      watchPanel.classList.remove("hidden");
-
-      const viewerId = "v_" + Math.random().toString(36).slice(2, 10);
-      watchPanel.dataset.viewerId = viewerId;
-
-      const viewerRef = db.collection("live_channels").doc(channelId).collection("viewers").doc(viewerId);
-      try {
-        await viewerRef.set({ joinedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        liveBadgeEl.textContent = isDemo ? "DEMO LIVE" : "LIVE";
+        liveBadgeEl.classList.add("live");
+        startBtn.disabled = true;
+        stopBtn.disabled = false;
       } catch (err) {
-        if (myGen === joinGeneration) showError("Viewer join failed: " + err.message);
-        return;
+        await stopStream();
+        showBanner(`Could not start stream: ${err.message}`, "err");
       }
-      if (myGen !== joinGeneration) return;
-
-      const pc = new RTCPeerConnection(rtcConfig);
-      viewerPc = pc;
-
-      pc.ontrack = event => {
-        if (myGen !== joinGeneration) return;
-        if (remoteVideo.srcObject !== event.streams[0]) {
-          remoteVideo.srcObject = event.streams[0];
-          remoteVideo.play().catch(() => {});
-          watchStatus.textContent = "Connected";
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (myGen !== joinGeneration || viewerPc !== pc) return;
-        if (pc.connectionState === "connected") watchStatus.textContent = "Connected";
-        if (pc.connectionState === "disconnected" || pc.connectionState === "failed") watchStatus.textContent = "Reconnecting / Offline";
-      };
-
-      pc.onicecandidate = event => {
-        if (event.candidate && myGen === joinGeneration) {
-          viewerRef.collection("answerCandidates").add(event.candidate.toJSON()).catch(() => {});
-        }
-      };
-
-      watchDocUnsub = viewerRef.onSnapshot(async doc => {
-        if (myGen !== joinGeneration || viewerPc !== pc) return;
-        const vData = doc.data();
-        if (vData && vData.offer && !viewerOfferApplied && pc.signalingState === "stable") {
-          viewerOfferApplied = true;
-          try {
-            await pc.setRemoteDescription(new RTCSessionDescription(vData.offer));
-            await flushCandidates(pc);
-            const answer = await pc.createAnswer();
-            if (myGen !== joinGeneration || viewerPc !== pc) return;
-            await pc.setLocalDescription(answer);
-            await viewerRef.set({ answer: { type: answer.type, sdp: answer.sdp } }, { merge: true });
-          } catch (_) {
-            viewerOfferApplied = false;
-          }
-        }
-      });
-
-      watchOfferCandidatesUnsub = viewerRef.collection("offerCandidates").onSnapshot(snap => {
-        if (myGen !== joinGeneration || viewerPc !== pc) return;
-        snap.docChanges().forEach(change => {
-          if (change.type === "added") addCandidateSafe(pc, change.doc.data());
-        });
-      });
     }
 
-    leaveWatchBtn.addEventListener("click", leaveWatching);
+    async function stopStream() {
+      if (activePc) {
+        activePc.close();
+        activePc = null;
+      }
+      if (activeStopFn) {
+        activeStopFn();
+        activeStopFn = null;
+      }
+      previewVideoEl.srcObject = null;
 
-    function leaveWatching() {
-      joinGeneration++;
-      viewerOfferApplied = false;
-      if (watchDocUnsub) { try { watchDocUnsub(); } catch (_) {} watchDocUnsub = null; }
-      if (watchOfferCandidatesUnsub) { try { watchOfferCandidatesUnsub(); } catch (_) {} watchOfferCandidatesUnsub = null; }
-      if (viewerPc) {
-        pendingRemoteCandidates.delete(viewerPc);
-        try { viewerPc.close(); } catch (_) {}
-        viewerPc = null;
+      if (db && activeChannelId) {
+        try {
+          await deleteDoc(doc(channelsCollection(), activeChannelId));
+        } catch {
+          // Ignore cleanup errors on disconnect
+        }
+        activeChannelId = null;
       }
-      remoteVideo.srcObject = null;
-      const viewerId = watchPanel.dataset.viewerId;
-      if (db && watchingChannelId && viewerId) {
-        db.collection("live_channels").doc(watchingChannelId).collection("viewers").doc(viewerId).delete().catch(() => {});
-      }
-      watchingChannelId = null;
-      watchPanel.dataset.viewerId = "";
-      watchPanel.classList.add("hidden");
+
+      liveBadgeEl.textContent = "OFFLINE";
+      liveBadgeEl.classList.remove("live");
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
     }
 
-    window.addEventListener("pagehide", () => {
-      if (db && activeChannelId && activeChannelId !== "local-preview") {
-        db.collection("live_channels").doc(activeChannelId).delete().catch(() => {});
-      }
-      if (db && watchingChannelId && watchPanel.dataset.viewerId) {
-        db.collection("live_channels").doc(watchingChannelId).collection("viewers").doc(watchPanel.dataset.viewerId).delete().catch(() => {});
-      }
+    startBtn.addEventListener("click", () => startStream(false));
+    demoBtn.addEventListener("click", () => startStream(true));
+    stopBtn.addEventListener("click", () => stopStream());
+    window.addEventListener("beforeunload", () => {
+      if (activeStopFn) activeStopFn();
     });
   </script>
 </body>
